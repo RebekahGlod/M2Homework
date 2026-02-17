@@ -1,0 +1,39 @@
+name: Survey Data Workflow
+
+on:
+  push:
+    branches:
+      - '**'
+
+jobs:
+  analyze_data:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      run: |
+        pip install --upgrade pip
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+    - name: Run analysis
+      run: python process_survey.py
+
+    - name: Upload course rankings CSV
+      uses: actions/upload-artifact@v4
+      with:
+        name: course_rankings
+        path: course_rankings.csv
+
+    - name: Upload ranking visualization
+      uses: actions/upload-artifact@v4
+      with:
+        name: ranking_visualization
+        path: ranking_visualization.png
