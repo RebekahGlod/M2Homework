@@ -84,7 +84,7 @@ def extract_course_info(column_name):
     elif "MAcc Elective" in question_text:
         course_type = "Elective"
 
-    if course_type and rank_type in ["Most Beneficial", "Least Beneficial"]:
+    if course_type and rank_type in ["Most Beneficial", "Least Beneficial", "Neutral"]:
         return {
             "course_name": course_name_part,
             "course_type": course_type,
@@ -107,7 +107,8 @@ def process_data(df):
                     "Course Name": course_name,
                     "Course Type": course_type,
                     "Most Beneficial": 0,
-                    "Least Beneficial": 0
+                    "Least Beneficial": 0,
+                    "Neutral": 0
                 }
 
             # Count non-null values
@@ -124,6 +125,7 @@ def process_data(df):
             "Course Name": course_name,
             "Most Beneficial": stats["Most Beneficial"],
             "Least Beneficial": stats["Least Beneficial"],
+            "Neutral": stats["Neutral"],
             "Net Score": net_score,
             "Course Type": stats["Course Type"]
         })
@@ -136,8 +138,8 @@ def generate_outputs(results_df):
         return
 
     # Save to CSV
-    output_cols = ["Course Name", "Most Beneficial", "Least Beneficial", "Net Score"]
-    output_df = results_df[output_cols]
+    output_cols = ["Course Name", "Most Beneficial", "Neutral", "Least Beneficial", "Net Score"]
+    output_df = results_df[output_cols].sort_values(by="Net Score", ascending=False)
     output_df.to_csv(OUTPUT_CSV, index=False)
     print(f"Created {OUTPUT_CSV}")
 
@@ -148,12 +150,34 @@ def generate_outputs(results_df):
         print("No CORE courses found for visualization.")
         return
 
-    plt.figure(figsize=(10, 8))
-    plt.barh(core_df["Course Name"], core_df["Net Score"], color='skyblue')
-    plt.xlabel("Net Score")
-    plt.ylabel("Course Name")
-    plt.title("Net Scores for MAcc CORE Courses")
+    # Prepare the data for the Diverging Stacked Bar
+    df_plot = core_df.sort_values('Net Score')
+
+    # Set the figure size
+    fig, ax = plt.subplots(figsize=(12, 8))
+
+    # Define colors
+    colors = ['#ff9999', '#d3d3d3', '#99ff99'] # Red, Gray, Green
+    categories = ['Least Beneficial', 'Neutral', 'Most Beneficial']
+
+    # We center the chart by starting the 'Least Beneficial' at a negative offset
+    left_start = -df_plot['Least Beneficial'] - (df_plot['Neutral'] / 2)
+
+    # Plotting each segment
+    for i, category in enumerate(categories):
+        widths = df_plot[category]
+        ax.barh(df_plot['Course Name'], widths, left=left_start, color=colors[i], label=category)
+        left_start += widths
+
+    # Add a vertical line at zero for balance
+    ax.axvline(0, color='black', linestyle='--', linewidth=1)
+
+    # Formatting
+    ax.set_title('MAcc Course Sentiment: Most vs. Least Beneficial', fontsize=16)
+    ax.set_xlabel('Number of Student Responses (Centered on Neutral)', fontsize=12)
+    plt.legend(loc='upper right')
     plt.tight_layout()
+
     plt.savefig(OUTPUT_PNG)
     print(f"Created {OUTPUT_PNG}")
 
